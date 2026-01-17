@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<title>Ricerca Prezziario Regione Lombardia</title>
+
+<style>
+body {
+  font-family: Arial, sans-serif;
+  padding: 20px;
+}
+
+input[type="file"], input[type="text"] {
+  width: 100%;
+  padding: 10px;
+  margin-bottom: 15px;
+  font-size: 16px;
+}
+
+.voce {
+  border-bottom: 1px solid #ddd;
+  padding: 10px 0;
+}
+
+.codice {
+  font-weight: bold;
+}
+
+.prezzo {
+  color: #0a6b0a;
+  font-weight: bold;
+}
+
+.capitolo {
+  background: #f3f3f3;
+  font-weight: bold;
+}
+
+button {
+  margin-top: 5px;
+  margin-right: 5px;
+}
+</style>
+</head>
+
+<body>
+
+<h2>Prezziario Regione Lombardia – Ricerca XML</h2>
+
+<input type="file" id="fileInput" accept=".xml">
+<input type="text" id="search" placeholder="Cerca codice, descrizione, prezzo..." disabled>
+
+<div id="results"></div>
+
+<script>
+let voci = [];
+
+document.getElementById("fileInput").addEventListener("change", function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = function() {
+    parseXML(reader.result);
+    document.getElementById("search").disabled = false;
+  };
+  reader.readAsText(file);
+});
+
+function parseXML(xmlText) {
+  voci = [];
+  const parser = new DOMParser();
+  const xml = parser.parseFromString(xmlText, "text/xml");
+
+  xml.querySelectorAll("Parte_x0020_4").forEach(v => {
+    voci.push({
+      codice: v.querySelector("Codice")?.textContent || "",
+      descrizione: v.querySelector("Declaratoria")?.textContent || "",
+      um: v.querySelector("U_x0020_M")?.textContent || "",
+      prezzo: v.querySelector("Prezzo")?.textContent || "",
+      ru: v.querySelector("Rapporto_x0020_RU")?.textContent || ""
+    });
+  });
+
+  render(voci);
+}
+
+document.getElementById("search").addEventListener("input", function(e) {
+  const q = e.target.value.toLowerCase();
+  const filtered = voci.filter(v =>
+    v.codice.toLowerCase().includes(q) ||
+    v.descrizione.toLowerCase().includes(q) ||
+    v.prezzo.includes(q)
+  );
+  render(filtered);
+});
+
+function render(list) {
+  const div = document.getElementById("results");
+  div.innerHTML = "";
+
+  list.forEach(v => {
+    const isCapitolo = v.prezzo === "";
+
+    div.innerHTML += `
+      <div class="voce ${isCapitolo ? 'capitolo' : ''}">
+        <div class="codice">${v.codice}</div>
+        <div>${v.descrizione}</div>
+        ${!isCapitolo ? `
+          <div>
+            UM: ${v.um} |
+            <span class="prezzo">€ ${v.prezzo}</span> |
+            RU: ${v.ru}
+          </div>
+          <button onclick="copy('${v.codice} - ${v.descrizione}')">📋 Descrizione</button>
+          <button onclick="copy('${v.prezzo}')">📋 Prezzo</button>
+        ` : ""}
+      </div>
+    `;
+  });
+}
+
+function copy(text) {
+  navigator.clipboard.writeText(text);
+}
+</script>
+
+</body>
+</html>
